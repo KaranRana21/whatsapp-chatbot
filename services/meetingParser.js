@@ -7,7 +7,6 @@ function parseMeeting(text) {
   // ---------- DATE ----------
   let date = null;
 
-  // today / tomorrow
   if (lower.includes('today')) {
     date = new Date(now);
   } else if (lower.includes('tomorrow')) {
@@ -15,7 +14,6 @@ function parseMeeting(text) {
     date.setDate(now.getDate() + 1);
   }
 
-  // 31st jan / 31 jan / 31 january
   const dateMatch = lower.match(
     /(\d{1,2})(st|nd|rd|th)?\s+(jan|january|feb|february|mar|march|apr|april|may|jun|june|jul|july|aug|august|sep|september|oct|october|nov|november|dec|december)/i
   );
@@ -38,10 +36,11 @@ function parseMeeting(text) {
       dec: 11, december: 11
     };
 
-    const month = monthMap[dateMatch[3].toLowerCase()];
-    const year = now.getFullYear();
-
-    date = new Date(year, month, day);
+    date = new Date(
+      now.getFullYear(),
+      monthMap[dateMatch[3].toLowerCase()],
+      day
+    );
   }
 
   if (!date) return null;
@@ -50,10 +49,6 @@ function parseMeeting(text) {
   let hours = null;
   let minutes = 0;
 
-  /**
-   * Explicit time first:
-   * 3 pm / 3pm / 3:30 pm / 15:00
-   */
   const timeMatch = lower.match(
     /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/
   );
@@ -63,32 +58,27 @@ function parseMeeting(text) {
     minutes = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
 
     const meridian = timeMatch[3];
-
-    // Handle am/pm safely
-    if (meridian === 'pm' && hours < 12) {
-      hours += 12;
-    }
-    if (meridian === 'am' && hours === 12) {
-      hours = 0;
-    }
+    if (meridian === 'pm' && hours < 12) hours += 12;
+    if (meridian === 'am' && hours === 12) hours = 0;
   }
 
-  /**
-   * Fallback keywords ONLY if no explicit time
-   */
   if (hours === null) {
     if (lower.includes('morning')) hours = 10;
     else if (lower.includes('evening')) hours = 18;
     else if (lower.includes('night')) hours = 20;
-    else hours = 10; // default
+    else hours = 10;
   }
 
-  // ---------- LOCATION ----------
+  // ---------- LOCATION (FIXED) ----------
   let location = 'Not specified';
 
-  const locationMatches = [...text.matchAll(/\bat\s+([a-zA-Z0-9\s]+)/gi)];
+  const locationMatches = [...text.matchAll(/\bat\s+([^,.\n]+)/gi)];
+
   if (locationMatches.length > 0) {
-    location = locationMatches[locationMatches.length - 1][1].trim();
+    location = locationMatches[locationMatches.length - 1][1]
+      .replace(/\b\d{1,2}(:\d{2})?\s*(am|pm)\b/gi, '') // remove time
+      .replace(/\bat\b/gi, '') // remove stray "at"
+      .trim();
   }
 
   // ---------- FINAL ----------
