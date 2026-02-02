@@ -22,6 +22,7 @@ function parseMeeting(text) {
 
   if (!date && dateMatch) {
     const day = parseInt(dateMatch[1], 10);
+
     const monthMap = {
       jan: 0, january: 0,
       feb: 1, february: 1,
@@ -37,8 +38,7 @@ function parseMeeting(text) {
       dec: 11, december: 11
     };
 
-    const monthKey = dateMatch[3].toLowerCase();
-    const month = monthMap[monthKey];
+    const month = monthMap[dateMatch[3].toLowerCase()];
     const year = now.getFullYear();
 
     date = new Date(year, month, day);
@@ -47,45 +47,49 @@ function parseMeeting(text) {
   if (!date) return null;
 
   // ---------- TIME ----------
-  let hours = 10; // default
+  let hours = null;
   let minutes = 0;
 
-  // 7pm / 7 pm / 7:30pm / 19:00
-  const timeMatch = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/);
+  /**
+   * Explicit time first:
+   * 3 pm / 3pm / 3:30 pm / 15:00
+   */
+  const timeMatch = lower.match(
+    /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b/
+  );
 
   if (timeMatch) {
     hours = parseInt(timeMatch[1], 10);
     minutes = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
 
     const meridian = timeMatch[3];
-    if (meridian === 'pm' && hours < 12) hours += 12;
-    if (meridian === 'am' && hours === 12) hours = 0;
+
+    // Handle am/pm safely
+    if (meridian === 'pm' && hours < 12) {
+      hours += 12;
+    }
+    if (meridian === 'am' && hours === 12) {
+      hours = 0;
+    }
   }
 
-  // morning / evening fallback
-  if (lower.includes('morning')) hours = 10;
-  if (lower.includes('evening')) hours = 18;
-  if (lower.includes('night')) hours = 20;
-
-  // // ---------- LOCATION ----------
-  // let location = 'Not specified';
-
-  // const locationMatches = [...text.matchAll(/\bat\s+([a-zA-Z0-9\s]+)/gi)];
-  // if (locationMatches.length > 0) {
-  //   location = locationMatches[locationMatches.length - 1][1].trim();
-  // }
+  /**
+   * Fallback keywords ONLY if no explicit time
+   */
+  if (hours === null) {
+    if (lower.includes('morning')) hours = 10;
+    else if (lower.includes('evening')) hours = 18;
+    else if (lower.includes('night')) hours = 20;
+    else hours = 10; // default
+  }
 
   // ---------- LOCATION ----------
-let location = 'Not specified';
+  let location = 'Not specified';
 
-// Match all occurrences of "at ..."
-const locationMatches = [...text.matchAll(/\bat\s+([a-zA-Z\s]+)/gi)];
-
-if (locationMatches.length > 0) {
-  // Take the LAST match
-  location = locationMatches[locationMatches.length - 1][1].trim();
-}
-
+  const locationMatches = [...text.matchAll(/\bat\s+([a-zA-Z0-9\s]+)/gi)];
+  if (locationMatches.length > 0) {
+    location = locationMatches[locationMatches.length - 1][1].trim();
+  }
 
   // ---------- FINAL ----------
   return {
