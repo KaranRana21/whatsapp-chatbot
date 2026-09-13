@@ -1,11 +1,19 @@
 # Dependencies
 node_modules/
+node_modules*.zip
 
-# Environment variables
+# Environment and credentials
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
 
-# Temp files
+# Generated and temporary files
 tmp/
-
-# Logs
+*.ics
 *.log
+npm-debug.log*
+coverage/
+.DS_Store
